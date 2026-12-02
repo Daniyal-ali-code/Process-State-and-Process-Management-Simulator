@@ -15,7 +15,7 @@ struct PCB {
     int burst_ms = 0;
     int remaining_ms = 0;
     long waited_ms = 0;
-    long ready_since = 0;    // timestamp when this process last entered READY (0 = not waiting)
+    long ready_since = -1;   // timestamp when READY; -1 means not waiting
     long created_at = 0;
     long finished_at = 0;
     std::vector<std::string> history;
