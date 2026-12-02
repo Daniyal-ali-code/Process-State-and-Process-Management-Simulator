@@ -26,17 +26,18 @@ int main() {
 
     auto rows = table.all();
     long total_wait = 0, total_turnaround = 0;
-    int  completed = 0, killed = 0;
+    int  completed = 0, terminated = 0;
     for (const auto& p : rows) {
         if (p.state == State::TERMINATED) {
-            if (p.remaining_ms > 0) ++killed;
-            else                   ++completed;
-            total_wait       += p.waited_ms;
+            ++terminated;
+            if (p.remaining_ms <= 0) ++completed;
+            total_wait += p.waited_ms;
             if (p.finished_at > 0) total_turnaround += (p.finished_at - p.created_at);
         }
     }
-    double avg_wait       = rows.empty() ? 0.0 : double(total_wait) / rows.size();
-    double avg_turnaround = completed == 0 ? 0.0 : double(total_turnaround) / completed;
+    const int killed = table.killed_count();
+    double avg_wait = terminated == 0 ? 0.0 : double(total_wait) / terminated;
+    double avg_turnaround = terminated == 0 ? 0.0 : double(total_turnaround) / terminated;
 
     std::printf("\n=====================================================\n");
     std::printf(" Simulation Summary\n");
