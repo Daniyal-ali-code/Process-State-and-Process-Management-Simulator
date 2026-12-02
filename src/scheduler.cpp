@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <optional>
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -18,11 +19,25 @@ void interruptible_sleep(std::atomic<bool>& running, int ms) {
 
 std::optional<PCB> pick_next_ready(const ProcessTable& table) {
     std::optional<PCB> best;
+    long best_wait = -1;
+    int best_priority = std::numeric_limits<int>::max();
+    const long now = now_ms();
+
     for (const auto& p : table.all()) {
         if (p.state != State::READY) continue;
-        if (!best || p.priority < best->priority ||
-            (p.priority == best->priority && p.pid < best->pid)) {
+
+        const long current_wait = p.waited_ms +
+            (p.ready_since >= 0 ? std::max(0L, now - p.ready_since) : 0L);
+        const int aging_steps = static_cast<int>(current_wait / 5000);
+        const int effective_priority = std::max(0, p.priority - aging_steps);
+
+        if (!best || effective_priority < best_priority ||
+            (effective_priority == best_priority && current_wait > best_wait) ||
+            (effective_priority == best_priority && current_wait == best_wait &&
+             p.pid < best->pid)) {
             best = p;
+            best_priority = effective_priority;
+            best_wait = current_wait;
         }
     }
     return best;
@@ -33,6 +48,7 @@ std::optional<PCB> pick_next_ready(const ProcessTable& table) {
 void scheduler_loop(ProcessTable& table,
                     std::atomic<bool>& running,
                     int quantum_ms) {
+    quantum_ms = std::max(1, quantum_ms);
     std::printf("\n[SCHED] Scheduler started (time quantum = %d ms)\n", quantum_ms);
 
     while (running) {
