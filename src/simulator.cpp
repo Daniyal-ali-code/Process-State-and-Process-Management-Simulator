@@ -55,11 +55,35 @@ void ProcessTable::terminate_all() {
     std::lock_guard<std::mutex> lock(mtx_);
     for (auto& p : processes_) {
         if (p.state != State::TERMINATED) {
+            if (p.state == State::READY && p.ready_since >= 0) {
+                p.waited_ms += std::max(0L, now_ms() - p.ready_since);
+            }
+            p.ready_since = -1;
             p.state = State::TERMINATED;
             p.history.push_back("TERMINATED");
+            p.finished_at = now_ms();
             ++terminated_count_;
         }
     }
+}
+
+bool ProcessTable::kill(int pid) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    for (auto& p : processes_) {
+        if (p.pid != pid || p.state == State::TERMINATED) continue;
+        if (!legal_transition(p.state, State::TERMINATED)) return false;
+        if (p.state == State::READY && p.ready_since >= 0) {
+            p.waited_ms += std::max(0L, now_ms() - p.ready_since);
+        }
+        p.ready_since = -1;
+        p.state = State::TERMINATED;
+        p.history.push_back("TERMINATED");
+        p.finished_at = now_ms();
+        ++terminated_count_;
+        ++killed_count_;
+        return true;
+    }
+    return false;
 }
 
 void ProcessTable::set_remaining(int pid, int remaining_ms) {
@@ -88,10 +112,10 @@ void ProcessTable::add_wait_until_now(int pid) {
     for (auto& p : processes_) {
         if (p.pid == pid) {
             long now = now_ms();
-            if (p.ready_since > 0 && now > p.ready_since) {
+            if (p.ready_since >= 0 && now > p.ready_since) {
                 p.waited_ms += (now - p.ready_since);
             }
-            p.ready_since = 0;
+            p.ready_since = -1;
             return;
         }
     }
