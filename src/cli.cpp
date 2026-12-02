@@ -152,7 +152,10 @@ void cmd_kill(ProcessTable& table, std::istringstream& in) {
         return;
     }
     State was = p->state;
-    table.transition(pid, State::TERMINATED);
+    if (!table.kill(pid)) {
+        std::printf("[ERROR] Process %s could not be killed because its state changed.\n", p->name.c_str());
+        return;
+    }
     std::printf("[KILL] Process %s (pid=%d): %s -> TERMINATED\n",
                 p->name.c_str(), pid, state_name(was).c_str());
 }
