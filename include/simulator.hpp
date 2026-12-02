@@ -14,6 +14,7 @@ public:
     std::vector<PCB> all() const;
     std::optional<PCB> get(int pid) const;
     void terminate_all();
+    bool kill(int pid);
 
     // Scheduler helpers.
     void set_remaining(int pid, int remaining_ms);
