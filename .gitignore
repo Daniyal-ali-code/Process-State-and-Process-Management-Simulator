@@ -1,4 +1,13 @@
-simulator
+﻿build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
 *.o
-build/
+*.obj
+*.a
+*.so
+*.dll
+*.exe
 *.log
+.vscode/

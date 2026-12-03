@@ -1,78 +1,165 @@
-# Process State and Process Management Simulator
+# Process Management Simulator
 
-A terminal-based C++ application demonstrating operating-system process management. It maintains process records, validates state transitions, runs a scheduling loop, and prints a summary when the simulation ends.
+Operating Systems university project: an interactive, animated simulator of the
+**5-state process model** (New, Ready, Running, Waiting, Terminated) and of three
+CPU scheduling algorithms (FCFS, SJF, Round Robin).
 
-> This repository currently contains a command-line simulator. It is not a graphical or animated process diagram.
+C++17, Qt 6 Widgets, Qt Graphics View, CMake, GCC. Free and open source, no internet needed.
 
-## Process states
-
-The simulator uses five standard process states:
-
-- **New** — a process has been created.
-- **Ready** — the process is waiting for CPU time.
-- **Running** — the scheduler has dispatched the process.
-- **Waiting** — a process can be placed in a waiting state through supported simulator commands.
-- **Terminated** — the process has finished or has been stopped.
-
-The simulator records state history and checks whether requested transitions are legal.
-
-## Scheduling
-
-The scheduler runs in a separate thread and dispatches ready processes using priority ordering. A lower numeric priority value is selected first; process ID breaks ties. Each dispatch is limited by a time quantum (currently 2,000 ms). A process with execution time remaining is returned to the Ready state.
-
-The simulation tracks process counts, context switches, waiting time, and turnaround time for its end-of-run summary.
-
-## Requirements
-
-- A C++20 compiler such as GCC.
-- GNU Make.
-- A POSIX-compatible terminal for the documented Makefile commands.
-
-## Build
-
-From the repository root:
+## 1. Install and run on Fedora Workstation
 
 ```bash
-make
+# 1. dependencies (compiler, CMake, build tool, Qt 6 development files)
+sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel
+
+# 2. go to the project folder
+cd ProcessManagementSimulator
+
+# 3. configure, 4. compile
+mkdir build
+cd build
+cmake ..
+cmake --build . -j$(nproc)
+
+# 5. run
+./ProcessManagementSimulator
 ```
 
-The Makefile compiles the sources in src/ with headers from include/ and creates an executable named simulator.
+Notes
+* `make` also works: install `make` instead of `ninja-build`; CMake picks the default generator.
+* If CMake complains about OpenGL/`libGL`, install `mesa-libGL-devel` (or `libglvnd-devel`).
+* Fedora Workstation already ships the Qt Wayland plugin. If the window does not open under
+  Wayland, run `QT_QPA_PLATFORM=xcb ./ProcessManagementSimulator`.
+* Package names were written from knowledge of Fedora's Qt 6 packaging; they were **not** verified
+  against Fedora 44 repositories. Check with `dnf search qt6-qtbase` if a name is not found.
 
-## Run
+## 2. Quick demonstration
 
-```bash
-./simulator
+1. Press **START DEMO** (Ctrl+D). Five processes (P1 Browser, P2 Music Player, P3 Text Editor,
+   P4 File Manager, P5 Media Player) appear as tokens in NEW, then the simulation starts with
+   **Round Robin, quantum 2**.
+2. Watch the tokens travel along the arrows. Each state lights up when a token arrives.
+3. Press **Presentation Mode** (F11) for a big diagram, bigger tokens, slower animation and a large explanation banner.
+4. During the demo you can Pause/Resume, change Speed, click a token or table row and press
+   **Block** / **Terminate**, then **Unblock**.
+5. **Stop Demo** pauses and leaves the state as it is; **Restart Demo** replays the same data.
+
+Browser and Text Editor ask for I/O after 3 and 4 CPU units, so the WAITING state is shown automatically.
+
+## 3. Controls
+
+| Button | Shortcut | What it does |
+|---|---|---|
+| Create Process | Ctrl+N | Dialog with name, burst, priority, arrival (+ optional I/O request) |
+| Add 5 Sample Processes | | Random sample processes |
+| Start / Pause / Resume | F5 / F6 / F7 | Automatic simulation with a QTimer |
+| Schedule Next Process | F8 | Manually give the free CPU to the process chosen by the algorithm |
+| Step | F9 | Advance exactly one time unit |
+| Block / Unblock | Ctrl+B / Ctrl+U | RUNNING -> WAITING / WAITING -> READY |
+| Terminate | Del | Terminates the selected process (or the running one) |
+| Reset | Ctrl+R | Clears everything |
+| START DEMO | Ctrl+D | Loads and runs the demo |
+| Presentation Mode | F11 | Classroom mode (also full screen) |
+| Clear Log / Export | Ctrl+L / Ctrl+E | Event log |
+| Compare Algorithms | | Runs FCFS, SJF and RR on the same workload |
+
+The algorithm and quantum can be changed only before a scheduling session starts (after Reset).
+
+## 4. Architecture
+
+```
+src/
+  Process.h/.cpp          Process struct, ProcessState enum, transition rules (no GUI)
+  ProcessManager.h/.cpp   owns all processes + ready queue, the ONLY place states change,
+                          sends signals (stateChanged, eventLogged, ...)  (no widgets)
+  Scheduler.h/.cpp        FCFS / SJF / Round Robin: pickNext() chooses the PID  (no GUI)
+  SimulationEngine.h/.cpp QTimer clock, one tick = one time unit, Gantt data, statistics
+  StateDiagram.h/.cpp     QGraphicsView: nodes, arrows, animated tokens
+  GanttChart.h/.cpp       paints the Gantt chart
+  ProcessTableModel.h     QAbstractTableModel that reads ProcessManager
+  Theme.h                 colours + dark style sheet
+  MainWindow.h/.cpp       layout, buttons, log, information panel, demo, presentation mode
+  main.cpp
 ```
 
-At startup, enter help to list the commands supported by the command-line interface. Use that output as the source of truth for command names and arguments.
+**Single source of truth.** `ProcessManager` is the only code that changes `Process::state`.
+Each change is validated by `isValidTransition()` and then emitted as a signal. The table,
+log, statistics and diagram only *react* to those signals, so they cannot disagree.
 
-## Clean generated build files
+**Animation is decoration of the data, not part of it.** When `stateChanged` arrives, the diagram
+immediately updates its token lists and counters, then animates the circle along the arrow
+(`QVariantAnimation` on a `QPainterPath`). If a token is moved again mid-animation, the old animation
+is stopped and the new one starts from the current position; no state is ever lost. Scheduling never
+waits for an animation.
 
-```bash
-make clean
-```
+### One tick (SimulationEngine::tick)
+1. New processes whose arrival time has come -> READY. 2. If the CPU is idle, the scheduler picks one
+(READY -> RUNNING). 3. The running process uses 1 time unit (the Gantt chart records it).
+4. Clock + 1; arrivals and finished I/O are noticed. 5. The process that ran: finished -> TERMINATED;
+needs I/O -> WAITING; Round Robin quantum used up and others are waiting -> READY.
 
-## Source layout
+### Transitions
+NEW->READY, READY->RUNNING, RUNNING->READY, RUNNING->WAITING, WAITING->READY, RUNNING->TERMINATED.
+Extra: the user may *kill* a NEW, READY or WAITING process (like the `kill` command); the token then
+goes straight to TERMINATED. Everything else (e.g. NEW->WAITING, WAITING->RUNNING, anything out of
+TERMINATED) is rejected and written to the log.
 
-```text
-.
-├── include/       # Header files
-├── src/
-│   ├── main.cpp
-│   ├── pcb.cpp
-│   ├── simulator.cpp
-│   ├── scheduler.cpp
-│   └── cli.cpp
-└── Makefile
-```
+## 5. Scheduling in simple words
 
-## Scope and limitations
+The **Ready queue** holds processes that could run. There is one CPU, so the scheduler must choose one.
+* **FCFS**: take the process at the front of the queue. It keeps the CPU until it finishes or blocks.
+* **SJF (non-preemptive)**: take the process with the smallest remaining burst. Short jobs finish early
+  (low average waiting) but long jobs may wait a long time. Not preemptive: a running process is never interrupted.
+* **Round Robin**: take the front of the queue, but let it run only one *time quantum*. If it is not finished
+  it goes to the back of the queue. If nobody else is READY it simply continues (the log says so).
 
-- This is an educational simulation, not a real operating-system scheduler.
-- Scheduling and timing are simplified for demonstration.
-- The current implementation is command-line based; no GUI, animated tokens, or visual state diagram is included in this repository version.
-- Timing values are simulation measurements, not operating-system benchmarks.
+Priority is stored and displayed but none of the three algorithms uses it.
+"Waiting time" in the comparison = time spent in the READY queue.
+CPU utilization = busy time units / elapsed time units (simulation time, not real CPU usage).
 
-## Future improvements
+## 6. Implemented features
+Animated tokens with PID, five state nodes with counters and colours, directional arrows, destination
+highlight, tidy token grid that shrinks for many processes, process table (running row highlighted),
+information panel with progress bar, event log (clear/export), statistics cards (completed vs killed),
+educational explanations, three schedulers, Gantt chart, algorithm comparison, speed control, demo mode
+(start/stop/restart), presentation mode, keyboard shortcuts, input validation.
 
-Potential extensions include a graphical process-state diagram, animated process tokens, configurable scheduling policies, and automated tests for legal and illegal transitions.
+## 7. Viva preparation
+
+**What is a process?** A program in execution, with its own state, remaining burst, priority, etc.
+(here: the `Process` struct, a tiny Process Control Block.)
+
+**Why five states?** A process is created (New), waits for CPU (Ready), uses it (Running), may wait for I/O
+(Waiting) and ends (Terminated).
+
+**Why can't a Waiting process go directly to Running?** When the I/O ends it must go back to the Ready queue
+and the scheduler decides; only the scheduler dispatches. `isValidTransition()` enforces it.
+
+**How do you enforce a single CPU?** `ProcessManager::changeState` refuses READY->RUNNING if `runningPid_ != -1`.
+
+**Preemptive vs non-preemptive?** Preemptive can take the CPU away (Round Robin). FCFS and our SJF cannot.
+
+**How does Round Robin work in your code?** `quantumUsed_` counts time units of the running process;
+in `afterExecution()`, when it reaches the quantum and the queue is not empty, `preempt()` moves it to the back of the Ready queue.
+
+**Why SJF can starve a process?** A long job may be skipped for ever if short jobs keep arriving.
+
+**Does a Waiting process use CPU?** No: `consumeCpuUnit` only affects the RUNNING process; Waiting processes only count down their I/O.
+
+**How do you keep animation and logic consistent?** Logic changes first and emits a signal; the diagram updates
+its data at once and animates afterwards. Animations never call the scheduler.
+
+**What is a context switch?** Giving the CPU to a different process. The comparison dialog counts dispatches.
+
+**How is CPU utilization computed?** busy ticks / total ticks x 100, from the simulation clock.
+
+**Why QTimer and not threads?** The simulation is a sequence of discrete steps; a timer keeps the GUI responsive and the code simple.
+
+## 8. Testing status (honest note)
+* The simulation logic (Process, ProcessManager, Scheduler, SimulationEngine) was compiled with g++ against
+  small stand-ins for the Qt core classes and tested: FCFS/SJF/RR Gantt results matched hand calculations,
+  one-running-process and non-negative-remaining invariants held on the demo workload, invalid transitions
+  were rejected, and kill/block/unblock/schedule-next kept the queues consistent.
+* The GUI files (MainWindow, StateDiagram, GanttChart, table model, dark style sheet) could **not** be compiled
+  or run where this project was written (no Qt 6 or CMake there), and it was **not tested on Fedora 44**.
+  Expect to possibly fix small compile errors on the first build; please send the compiler output if any.
