@@ -58,6 +58,7 @@ private:
     int idleTicks_ = 0;
     int contextSwitches_ = 0;
     int lastRunPid_ = -1;
+    bool schedulerSessionStarted_ = false; // locks settings after the first successful dispatch
 };
 
 // Result of running the same workload with one algorithm (used by "Compare Algorithms").

@@ -561,9 +561,10 @@ void MainWindow::startDemo()
 
 void MainWindow::stopDemo()
 {
-    demoMode_ = false;
-    engine_.pause();                     // keep everything on screen; Resume continues manually
-    setBanner("Demo stopped. The processes stay as they are - use Resume, Step or Reset.", QString());
+    // Keep demoMode_ true so Restart Demo remains available after stopping.
+    // Reset Simulation is responsible for leaving demo mode.
+    engine_.pause();
+    setBanner("Demo stopped. The processes stay as they are - use Resume, Step, Restart Demo or Reset.", QString());
     updateButtons();
 }
 

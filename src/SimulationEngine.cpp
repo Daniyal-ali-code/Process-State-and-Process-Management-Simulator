@@ -38,6 +38,7 @@ void SimulationEngine::reset()
     gantt_.clear();
     quantumUsed_ = busyTicks_ = idleTicks_ = contextSwitches_ = 0;
     lastRunPid_ = -1;
+    schedulerSessionStarted_ = false;
     manager_->reset();
     emit runStateChanged();
     emit ticked();
@@ -51,7 +52,8 @@ double SimulationEngine::cpuUtilization() const
 
 bool SimulationEngine::sessionLocked() const
 {
-    return manager_->clock() > 0 && !manager_->allFinished();
+    // Manual dispatch can start a session before the simulation clock advances.
+    return schedulerSessionStarted_;
 }
 
 // ONE time unit of simulation. The order of the steps is important:
@@ -130,6 +132,7 @@ bool SimulationEngine::dispatchNext()
     manager_->logEvent(QString("%1 selected by %2 scheduler.").arg(p->label(), scheduler_.algorithmName()));
     if (!manager_->dispatch(pid)) return false;
 
+    schedulerSessionStarted_ = true;
     quantumUsed_ = 0;
     if (pid != lastRunPid_) contextSwitches_++;
     lastRunPid_ = pid;
