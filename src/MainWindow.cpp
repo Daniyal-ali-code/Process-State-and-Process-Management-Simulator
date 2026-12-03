@@ -254,7 +254,7 @@ QWidget *MainWindow::buildLeftPanel()
         rl->addWidget(b);
     speedCombo_ = new QComboBox;
     speedCombo_->addItems({"Slow", "Normal", "Fast"});
-    speedCombo_->setCurrentIndex(1);
+    speedCombo_->setCurrentIndex(0);
     auto *speedRow = new QHBoxLayout;
     speedRow->addWidget(new QLabel("Speed"));
     speedRow->addWidget(speedCombo_, 1);

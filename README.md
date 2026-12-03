@@ -6,34 +6,84 @@ CPU scheduling algorithms (FCFS, SJF, Round Robin).
 
 C++17, Qt 6 Widgets, Qt Graphics View, CMake, GCC. Free and open source, no internet needed.
 
-## 1. Install and run on Fedora Workstation
+## 1. Requirements
+
+- C++17 compiler (GCC on Fedora; MinGW-w64 GCC on Windows)
+- Qt 6 with the Widgets module
+- CMake 3.16 or newer
+- Ninja build system (recommended)
+
+The project uses CMake, so the same source code and build steps work on both supported operating
+systems. Build files are created in the local `build/` directory and are excluded from Git.
+
+## 2. Build and run on Windows 10/11 (MSYS2 UCRT64)
+
+1. Install **MSYS2** from [https://www.msys2.org/](https://www.msys2.org/).
+2. Open the **MSYS2 UCRT64** terminal from the Start menu. Do not use the MSYS or MinGW 32-bit
+   terminal.
+3. Update MSYS2 and install the compiler and Qt dependencies:
 
 ```bash
-# 1. dependencies (compiler, CMake, build tool, Qt 6 development files)
-sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel
-
-# 2. go to the project folder
-cd ProcessManagementSimulator
-
-# 3. configure, 4. compile
-mkdir build
-cd build
-cmake ..
-cmake --build . -j$(nproc)
-
-# 5. run
-./ProcessManagementSimulator
+pacman -Syu
+# If the terminal closes during the update, reopen UCRT64 and run pacman -Syu again.
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base
 ```
 
-Notes
-* `make` also works: install `make` instead of `ninja-build`; CMake picks the default generator.
-* If CMake complains about OpenGL/`libGL`, install `mesa-libGL-devel` (or `libglvnd-devel`).
-* Fedora Workstation already ships the Qt Wayland plugin. If the window does not open under
-  Wayland, run `QT_QPA_PLATFORM=xcb ./ProcessManagementSimulator`.
-* Package names were written from knowledge of Fedora's Qt 6 packaging; they were **not** verified
-  against Fedora 44 repositories. Check with `dnf search qt6-qtbase` if a name is not found.
+4. Clone the repository and enter the project directory:
 
-## 2. Quick demonstration
+```bash
+git clone https://github.com/Daniyal-ali-code/Process-State-and-Process-Management-Simulator.git
+cd Process-State-and-Process-Management-Simulator
+```
+
+5. Configure, build and run:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j2
+./build/ProcessManagementSimulator.exe
+```
+
+Run these commands from the **MSYS2 UCRT64** terminal so CMake can find the UCRT64 compiler
+and Qt 6 installation. The first build may take a few minutes.
+
+## 3. Build and run on Fedora Workstation
+
+Open a terminal and install the required packages:
+
+```bash
+sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel
+```
+
+Clone the repository and build it:
+
+```bash
+git clone https://github.com/Daniyal-ali-code/Process-State-and-Process-Management-Simulator.git
+cd Process-State-and-Process-Management-Simulator
+
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(nproc)"
+./build/ProcessManagementSimulator
+```
+
+If the application does not open in a Wayland session, try the X11 Qt platform plugin:
+
+```bash
+QT_QPA_PLATFORM=xcb ./build/ProcessManagementSimulator
+```
+
+If DNF cannot find a package, check its availability for your Fedora release with
+`dnf search qt6-qtbase`. The Qt package names can vary between Fedora releases.
+
+## 4. Build notes for contributors
+
+- Use a separate `build/` directory; do not commit generated build files.
+- Re-run the CMake configure command after changing CMake configuration or adding source files.
+- If you change a header containing `Q_OBJECT`, CMake's automatic MOC processing handles it.
+- Before opening a pull request, build the project and manually test the affected feature on your OS.
+- Keep platform-specific changes out of the shared simulation logic where possible.
+
+## 5. Quick demonstration
 
 1. Press **START DEMO** (Ctrl+D). Five processes (P1 Browser, P2 Music Player, P3 Text Editor,
    P4 File Manager, P5 Media Player) appear as tokens in NEW, then the simulation starts with
@@ -46,7 +96,7 @@ Notes
 
 Browser and Text Editor ask for I/O after 3 and 4 CPU units, so the WAITING state is shown automatically.
 
-## 3. Controls
+## 6. Controls
 
 | Button | Shortcut | What it does |
 |---|---|---|
@@ -65,7 +115,7 @@ Browser and Text Editor ask for I/O after 3 and 4 CPU units, so the WAITING stat
 
 The algorithm and quantum can be changed only before a scheduling session starts (after Reset).
 
-## 4. Architecture
+## 7. Architecture
 
 ```
 src/
@@ -104,7 +154,7 @@ Extra: the user may *kill* a NEW, READY or WAITING process (like the `kill` comm
 goes straight to TERMINATED. Everything else (e.g. NEW->WAITING, WAITING->RUNNING, anything out of
 TERMINATED) is rejected and written to the log.
 
-## 5. Scheduling in simple words
+## 8. Scheduling in simple words
 
 The **Ready queue** holds processes that could run. There is one CPU, so the scheduler must choose one.
 * **FCFS**: take the process at the front of the queue. It keeps the CPU until it finishes or blocks.
@@ -117,14 +167,14 @@ Priority is stored and displayed but none of the three algorithms uses it.
 "Waiting time" in the comparison = time spent in the READY queue.
 CPU utilization = busy time units / elapsed time units (simulation time, not real CPU usage).
 
-## 6. Implemented features
+## 9. Implemented features
 Animated tokens with PID, five state nodes with counters and colours, directional arrows, destination
 highlight, tidy token grid that shrinks for many processes, process table (running row highlighted),
 information panel with progress bar, event log (clear/export), statistics cards (completed vs killed),
 educational explanations, three schedulers, Gantt chart, algorithm comparison, speed control, demo mode
 (start/stop/restart), presentation mode, keyboard shortcuts, input validation.
 
-## 7. Viva preparation
+## 10. Viva preparation
 
 **What is a process?** A program in execution, with its own state, remaining burst, priority, etc.
 (here: the `Process` struct, a tiny Process Control Block.)
@@ -155,11 +205,12 @@ its data at once and animates afterwards. Animations never call the scheduler.
 
 **Why QTimer and not threads?** The simulation is a sequence of discrete steps; a timer keeps the GUI responsive and the code simple.
 
-## 8. Testing status (honest note)
-* The simulation logic (Process, ProcessManager, Scheduler, SimulationEngine) was compiled with g++ against
-  small stand-ins for the Qt core classes and tested: FCFS/SJF/RR Gantt results matched hand calculations,
-  one-running-process and non-negative-remaining invariants held on the demo workload, invalid transitions
-  were rejected, and kill/block/unblock/schedule-next kept the queues consistent.
-* The GUI files (MainWindow, StateDiagram, GanttChart, table model, dark style sheet) could **not** be compiled
-  or run where this project was written (no Qt 6 or CMake there), and it was **not tested on Fedora 44**.
-  Expect to possibly fix small compile errors on the first build; please send the compiler output if any.
+## 11. Testing status
+
+- The Qt 6 GUI application has been built and launched successfully on Windows using the MSYS2
+  UCRT64 toolchain.
+- The demo restart and scheduler-locking fixes have been manually tested on Windows.
+- Fedora build instructions are provided, but a Fedora build and runtime test have not yet been
+  confirmed. Contributors using Fedora should report any distribution-specific build issues.
+- The simulation logic was also checked against hand-calculated FCFS, SJF and Round Robin results,
+  including process-state and ready-queue consistency checks.
