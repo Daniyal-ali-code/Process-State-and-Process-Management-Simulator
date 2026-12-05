@@ -32,8 +32,8 @@ pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w
 4. Clone the repository and enter the project directory:
 
 ```bash
-git clone https://github.com/Daniyal-ali-code/Process-State-and-Process-Management-Simulator.git
-cd Process-State-and-Process-Management-Simulator
+git clone https://github.com/Daniyal-ali-code/ProcessManagementSimulator.git
+cd ProcessManagementSimulator
 ```
 
 5. Configure, build and run:
@@ -58,8 +58,8 @@ sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel
 Clone the repository and build it:
 
 ```bash
-git clone https://github.com/Daniyal-ali-code/Process-State-and-Process-Management-Simulator.git
-cd Process-State-and-Process-Management-Simulator
+git clone https://github.com/Daniyal-ali-code/ProcessManagementSimulator.git
+cd ProcessManagementSimulator
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
