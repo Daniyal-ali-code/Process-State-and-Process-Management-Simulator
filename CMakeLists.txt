@@ -15,7 +15,7 @@ add_executable(ProcessManagementSimulator
     src/MainWindow.h        src/MainWindow.cpp
     src/Process.h           src/Process.cpp
     src/ProcessManager.h    src/ProcessManager.cpp
-    src/Scheduler.h         src/Scheduler.cpp
+    src/Scheduler.h         src/scheduler.cpp
     src/SimulationEngine.h  src/SimulationEngine.cpp
     src/StateDiagram.h      src/StateDiagram.cpp
     src/GanttChart.h        src/GanttChart.cpp
